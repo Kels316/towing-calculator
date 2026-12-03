@@ -125,7 +125,7 @@ fieldset{border:0;padding:0;margin:20px 0 0}
 legend{font-weight:700;font-size:17px;padding:0;margin-bottom:2px}
 .steps{list-style:none;padding:0;margin:12px 0 0}
 .steps li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
-.steps li b{font-family:"Barlow Condensed","Avenir Next Condensed","Arial Narrow",system-ui,sans-serif;font-size:20px;white-space:nowrap}
+.steps li b{flex:none;font-family:"Barlow Condensed","Avenir Next Condensed","Arial Narrow",system-ui,sans-serif;font-size:20px;white-space:nowrap}
 .steps li span small{display:block;color:var(--soft);font-size:13px}
 h3{font-size:18px;margin:24px 0 4px}
 .okline{margin-top:16px;padding:10px 12px;border-left:4px solid light-dark(#1d6b3a,#7fd39b);background:light-dark(#e6f4ea,#14301f);border-radius:6px;font-size:15px}
@@ -142,6 +142,12 @@ h3{font-size:18px;margin:24px 0 4px}
 <input id="tbp" type="number" inputmode="decimal" min="0" step="any"></div>
 <div><label for="bhp">Or engine power <span class="hint">BHP, if pull unknown</span></label>
 <input id="bhp" type="number" inputmode="decimal" min="0" step="any"></div>
+</div>
+<div class="two">
+<div><label for="swl">Towing point SWL <span class="hint">t, bitt or hook on your vessel</span></label>
+<input id="swl" type="number" inputmode="decimal" min="0" step="any"></div>
+<div><label for="fbl">Towing point breaking load <span class="hint">t, if known</span></label>
+<input id="fbl" type="number" inputmode="decimal" min="0" step="any"></div>
 </div>
 <fieldset id="loads"><legend>Load risks <span class="hint">tick any that apply</span></legend></fieldset>
 <fieldset id="checks"><legend>Before you tow <span class="hint">tick when confirmed</span></legend></fieldset>
@@ -190,7 +196,7 @@ h2{font-size:28px;line-height:1.1;margin:0 0 10px}
 <li><b>Estimated beam</b> comes from displacement, using typical proportions for the vessel type. <b>Estimated height</b> is a multiple of beam: 0.9 for boats, 1.0 for ships, 0.35 for barges.</li>
 </ul>
 <p>Source: Capt. P. Zahalka, <i>Bollard Pull</i>, Association of Hanseatic Marine Underwriters. That method was written for ocean tows of ships. For small craft, treat the answer as a starting point and keep a good margin. It ignores current and the dynamic loads from the tow surging in a seaway, and it isn't a substitute for a towing plan.</p>
-<p><b>Equipment sizing.</b> The 25–50% margin on required pull, the towline factors (GL Noble Denton: 2.0 × BP in benign areas; elsewhere 3.0 × BP up to 40 t, sliding to 2.0 × BP at 90 t) and the bridle, shackle and winch rules come from the <a href="https://maritimecyprus.com/wp-content/uploads/2024/03/Tug-and-Tow-Safety-and-Operational-Guide.pdf">Tug and Tow Safety and Operational Guide</a>. Where no certificate is available, pull is estimated at 1 t per 100 BHP. Adding 5% per ticked risk is this tool's own way of choosing within the guide's 25–50% range. Gear is sized on whichever is higher: the design pull or your vessel's own bollard pull, because the towing vessel can always pull that hard.</p>
+<p><b>Equipment sizing.</b> The 25–50% margin on required pull, the towline factors (GL Noble Denton: 2.0 × BP in benign areas; elsewhere 3.0 × BP up to 40 t, sliding to 2.0 × BP at 90 t) and the bridle, shackle and winch rules come from the <a href="https://maritimecyprus.com/wp-content/uploads/2024/03/Tug-and-Tow-Safety-and-Operational-Guide.pdf">Tug and Tow Safety and Operational Guide</a>. Where no certificate is available, pull is estimated at 1 t per 100 BHP. Adding 5% per ticked risk is this tool's own way of choosing within the guide's 25–50% range. Gear is sized on whichever is higher: the design pull or your vessel's own bollard pull, because the towing vessel can always pull that hard. The towing point's SWL is used only as a check, not to size the towline. The design pull should not exceed it, and ideally neither should the vessel's bollard pull. The towline should be no stronger than the towing point's breaking load, so the rope parts before the fitting fails.</p>
 </div>
 </div></section>
 
@@ -218,7 +224,7 @@ const CHECKS=[['c1','Emergency release tested, or a cutting axe at hand',''],
 const ck=([id,t,s])=>`<label class="ck"><input type="checkbox" id="${id}"><span>${t}${s?`<small>${s}</small>`:''}</span></label>`;
 $('loads').insertAdjacentHTML('beforeend',LOADS.map(ck).join(''));
 $('checks').insertAdjacentHTML('beforeend',CHECKS.map(ck).join(''));
-const DEF={D:'40',hull:'boat',v:'6',bft:'4',B:'',H:'',K:'',C:'',area:'other',tbp:'',bhp:''};
+const DEF={D:'40',hull:'boat',v:'6',bft:'4',B:'',H:'',K:'',C:'',area:'other',tbp:'',bhp:'',swl:'',fbl:''};
 const ids=Object.keys(DEF);
 const boxes=[...LOADS,...CHECKS].map(x=>x[0]);
 function load(){let s={};try{s=JSON.parse(localStorage.getItem('towcalc')||'{}')}catch(e){}
@@ -232,7 +238,7 @@ let riskText='';
 function risk(req){
   const n=LOADS.filter(x=>$(x[0]).checked).length;
   const m=Math.min(25+5*n,50);
-  const tbpU=num('tbp'),bhp=num('bhp'),tb=tbpU||(bhp?bhp/100:null);
+  const tbpU=num('tbp'),bhp=num('bhp'),tb=tbpU||(bhp?bhp/100:null),swl=num('swl'),fbl=num('fbl');
   const done=CHECKS.filter(x=>$(x[0]).checked),todo=CHECKS.filter(x=>!$(x[0]).checked);
   if(!req){['mbl'].forEach(i=>$(i).textContent='–');$('msub').textContent='Enter the tow details above first.';['steps','gear','rope'].forEach(i=>$(i).innerHTML='');$('rwarn').innerHTML='';$('rok').textContent='';riskText='';return}
   const design=req*(1+m/100);
@@ -247,7 +253,9 @@ function risk(req){
     li('Design pull',f(design,2)+' t'),
     tb?li(`Your vessel's bollard pull${tbpU?'':' (est.)'}`,f(tb,1)+' t',tbpU?'':'1 t per 100 BHP'):'',
     li('Sizing pull',f(S,2)+' t',sizedOn+' is higher, so gear is sized on it'),
-    li('Towline factor',f(fac,2)+' ×',area==='benign'?'Benign area':'Exposed area, GL Noble Denton scale')
+    li('Towline factor',f(fac,2)+' ×',area==='benign'?'Benign area':'Exposed area, GL Noble Denton scale'),
+    swl?li('Towing point SWL',f(swl,1)+' t',design>swl?'Below the design pull: not suitable':(tb&&tb>swl)?'Your vessel can pull harder than this':'Covers the design pull'+(tb?' and your bollard pull':'')):'',
+    fbl?li('Towline MBL window',M>fbl?'closed':f(M,dp(M))+'–'+f(fbl,dp(fbl))+' t',M>fbl?'Minimum towline is stronger than the towing point':'At least the minimum, no stronger than the towing point'):''
   ].join('');
   const bridle=Math.max(M,3*S);
   $('gear').innerHTML=[
@@ -256,9 +264,14 @@ function risk(req){
     li('Bitts, towing hook and fittings (breaking load)',f(M,dp(M))+' t or more','On both vessels: must not fail before the towline'),
     li('Winch brake holding, if fitted',f(1.1*M,dp(1.1*M))+' t','110% of towline breaking load')
   ].join('');
-  $('rope').innerHTML=ROPES.map(([nm,fs])=>{const r=ropeSize(M,fs);return`<tr><td>${nm}</td><td>${r?r[0]+' mm':'over 200 mm'}</td><td>${r?f(r[1],r[1]<10?1:0)+' t':''}</td></tr>`}).join('');
+  $('rope').innerHTML=ROPES.map(([nm,fs])=>{const r=ropeSize(M,fs);const over=r&&fbl&&r[1]>fbl;return`<tr><td>${nm}${over?' <span class="est">over max</span>':''}</td><td>${r?r[0]+' mm':'over 200 mm'}</td><td>${r?f(r[1],r[1]<10?1:0)+' t':''}</td></tr>`}).join('');
   const w=[];
   if(tb&&tb<design)w.push(`Your vessel's bollard pull (${f(tb,1)} t) is less than the design pull (${f(design,1)} t). It may not be able to hold this tow in these conditions. Reduce speed, wait for better weather or use a bigger vessel.`);
+  if(swl&&design>swl)w.push(`<b>Towing point not suitable.</b> The design pull (${f(design,1)} t) is more than the towing point's SWL (${f(swl,1)} t). Use a stronger towing point or a bigger vessel, or reduce the load by towing slower or waiting for better weather.`);
+  else if(swl&&tb&&tb>swl)w.push(`Your vessel's bollard pull (${f(tb,1)} t) is more than the towing point's SWL (${f(swl,1)} t). Opening the throttle can overload it. Limit power, take up the tow gently, or use a stronger point.`);
+  if(fbl&&M>fbl)w.push(`<b>Towline would be stronger than the towing point.</b> The minimum towline MBL (${f(M,1)} t) is more than the towing point's breaking load (${f(fbl,1)} t), so the fitting could fail before the rope. The vessel and fittings aren't suited to this job as rigged.`);
+  else if(fbl)w.push(`Choose a towline with an MBL between ${f(M,1)} t and ${f(fbl,1)} t, so the towline is the weakest link. Sizes in the rope table marked "over max" are too strong for this towing point.`);
+  if(swl&&!fbl)w.push("The towing point's breaking load is unknown, so the tool can't confirm the towline is the weakest link. Check the fitting's certificate or drawings.");
   if(!tb)w.push("Enter your vessel's bollard pull. The towline must be able to take everything your vessel can pull, not just the calculated load.");
   if(todo.length)w.push('<b>Not yet confirmed:</b> '+todo.map(x=>x[1]).join('; ')+'.');
   $('rwarn').innerHTML=w.map(x=>`<div style="margin-bottom:6px">${x}</div>`).join('');
@@ -268,7 +281,7 @@ function risk(req){
 Risk assessment
 Area: ${area==='benign'?'benign':'exposed/coastal'}; load risks: ${n} (${LOADS.filter(x=>$(x[0]).checked).map(x=>x[1]).join('; ')||'none'})
 Design pull ${f(design,2)} t (+${m}%); sizing pull ${f(S,2)} t; factor ${f(fac,2)}
-Min towline MBL ${f(M,2)} t; bridle legs ${f(bridle,2)} t each; shackles ${f(1.1*M,2)} t
+${swl?`Towing point SWL ${f(swl,1)} t${fbl?`, breaking load ${f(fbl,1)} t`:''}\n`:''}Min towline MBL ${f(M,2)} t; bridle legs ${f(bridle,2)} t each; shackles ${f(1.1*M,2)} t
 Pre-tow checks confirmed: ${done.length}/${CHECKS.length}`;
 }
 const num=id=>{const x=parseFloat($(id).value);return isFinite(x)&&x>0?x:null};
