@@ -294,10 +294,9 @@ function checkLine(M,tb,fbl,design){
   if(fbl&&Emax>fbl)add('r',`<b>Stronger than your towing point.</b> At up to ${f(Emax,1)} t it could tear out the fitting (breaking load ${f(fbl,1)} t) before it parts. Use a lighter line or fit a weak link.`);
   if(hf&&tb&&tb>E)add('r',`<b>Your vessel can part this line if the tow grounds on the bar.</b> Full bollard pull (${f(tb,1)} t) is more than its usable strength (${f(E,1)} t).`);
   if(mat===3||mat===4)add('a',`${nm} has very little stretch, so snatch loads go straight to the fittings, and it can whip back violently if it parts. Add a nylon spring (stretcher) or tow at a long scope.`);
-  if(mat===2)add('a','Polypropylene floats, which keeps it clear of propellers, but it is weaker, chafes easily and degrades quickly in sunlight. Inspect it closely.');
+  if(mat===2)add('','Polypropylene floats, which keeps it clear of propellers, but it is weaker, chafes easily and degrades quickly in sunlight. Inspect it closely.');
   if(mat===0&&E>3*M)add('a',`This line is more than three times the minimum strength. Nylon this heavy hardly stretches at these loads, so it absorbs snatch loads poorly. It is also heavier to handle. A lighter line may tow better.`);
-  if(cond<1)add('a',cond<0.7?'Worn or unknown condition. Check for chafe, cuts, fused or powdery fibres and UV damage. Replace it if in doubt.':'Used line: allowance made for wear. Check it end to end before use.');
-  if(end<0.6)add('a','Knots roughly halve a rope\'s strength. Use spliced eyes or proper end fittings.');
+  if(end<0.6)add('','Knots roughly halve a rope\'s strength. Use spliced eyes or proper end fittings.');
   if(!cert)add('','Strength is estimated from diameter using BR 67 rules of thumb for new rope. The rope\'s certificate is the only accurate figure.');
   const c=red?'r':amb?'a':'g';
   const v=c==='r'?'Not suitable':c==='a'?'Suitable, with cautions':'Suitable';
