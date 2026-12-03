@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b2533">
+<meta name="description" content="Estimate the bollard pull needed to tow a vessel, from displacement, speed, size and weather. Works offline.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tow Pull">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Towing Pull Estimator</title>
+<style>
+/* VOICE: practical, calm, a seaman's working card.
+   IDEA: an Admiralty chart panel: shallows blue, chart magenta for cautions.
+   PICTURE: the live bollard-pull figure, large, with its two parts drawn as bars.
+   COLOUR and TYPE: chart blue ground, deep sea ink, magenta accent; Barlow Condensed figures, Barlow text.
+   LAYOUT: inputs column beside the result; speed table and method below. */
+:root{color-scheme:light dark;--bg:light-dark(#d9eaf2,#0b1e2a);--panel:light-dark(#ffffff,#122b3a);--ink:light-dark(#0b2533,#e4f0f6);--soft:light-dark(#4b6676,#9bb6c4);--line:light-dark(#b9d3df,#24465a);--acc:light-dark(#b0186f,#f06bb3);--water:light-dark(#2f7fa8,#5fb3dc);--wind:light-dark(#9aa9b2,#7f95a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Barlow Condensed","Avenir Next Condensed","Arial Narrow",system-ui,sans-serif}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+header p{margin:0;color:var(--soft);max-width:68ch}
+</style>
+<header class="band" style="padding-bottom:8px"><div class="wrap">
+<h1>Towing pull estimator</h1>
+<p>Estimates the bollard pull a towing vessel needs, from the tow's displacement, speed, size and the weather. Leave a field blank and the tool estimates it for you.</p>
+</div></header>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.5vw,26px)}
+label{display:block;font-weight:600;font-size:15px;margin:14px 0 4px}
+label:first-child{margin-top:0}
+.hint{font-weight:400;color:var(--soft);font-size:13px}
+input,select{width:100%;font:16px Barlow,sans-serif;color:var(--ink);background:transparent;border:1.5px solid var(--line);border-radius:9px;padding:10px 12px;min-height:44px}
+input:focus,select:focus,button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+input::placeholder{color:var(--soft);opacity:.9}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:9px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.result .big{font-size:clamp(64px,11vw,112px);line-height:.95;font-weight:700;color:var(--ink);white-space:nowrap}
+.result .unit{font-size:.38em;color:var(--soft);font-weight:600;margin-left:6px}
+.sub{color:var(--soft);margin:6px 0 18px}
+.sub b{color:var(--ink)}
+.bar{display:flex;height:34px;border-radius:8px;overflow:hidden;background:var(--line)}
+.bar span{display:block;height:100%;transition:width .35s ease}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;font-size:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:20px}
+.fact{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.fact .k{font-size:13px;color:var(--soft)}
+.fact .v{font-family:"Barlow Condensed","Avenir Next Condensed","Arial Narrow",system-ui,sans-serif;font-size:24px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.est{font-size:12px;font-weight:600;color:var(--acc);margin-left:4px}
+.warn{margin-top:16px;padding:10px 12px;border-left:4px solid var(--acc);background:light-dark(#fbe9f3,#2a1d2a);border-radius:6px;font-size:15px}
+.warn:empty{display:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center}
+#copied{color:var(--soft);font-size:14px}
+</style>
+<main class="band" style="padding-top:16px"><div class="wrap grid">
+<form class="card" id="f" autocomplete="off">
+<label for="D">Displacement of the tow <span class="hint">tonnes, required</span></label>
+<input id="D" type="number" inputmode="decimal" min="0.1" step="any" value="40">
+<label for="hull">Type of vessel being towed</label>
+<select id="hull">
+<option value="boat">Small craft or boat (under ~200 t)</option>
+<option value="ship">Ship-shaped vessel (warship, merchant)</option>
+<option value="barge">Barge or pontoon (boxy, low)</option>
+</select>
+<div class="two">
+<div><label for="v">Towing speed <span class="hint">knots</span></label>
+<input id="v" type="number" inputmode="decimal" min="0.5" step="any" value="6"></div>
+<div><label for="bft">Weather <span class="hint">Beaufort</span></label>
+<select id="bft"></select></div>
+</div>
+<div class="two">
+<div><label for="B">Beam <span class="hint">m, blank to estimate</span></label>
+<input id="B" type="number" inputmode="decimal" min="0" step="any"></div>
+<div><label for="H">Height above water <span class="hint">m, blank to estimate</span></label>
+<input id="H" type="number" inputmode="decimal" min="0" step="any"></div>
+</div>
+<details>
+<summary>Advanced: override the factors</summary>
+<div class="two">
+<div><label for="K">Safety factor K <span class="hint">blank = set by weather</span></label>
+<input id="K" type="number" inputmode="decimal" min="1" step="any"></div>
+<div><label for="C">Wind coefficient Cmw <span class="hint">blank = by weather</span></label>
+<input id="C" type="number" inputmode="decimal" min="0" step="any"></div>
+</div>
+</details>
+<div class="row"><button type="button" id="reset">Reset to example</button></div>
+</form>
+
+<section class="card result" aria-live="polite">
+<div class="hint" style="font-size:15px">Required bollard pull</div>
+<div class="big num"><span id="bp">0</span><span class="unit">t</span></div>
+<p class="sub" id="sub"></p>
+<div class="bar"><span id="bw" style="background:var(--water)"></span><span id="bi" style="background:var(--wind)"></span></div>
+<div class="legend"><span><i style="background:var(--water)"></i>Water resistance <b id="lw"></b></span><span><i style="background:var(--wind)"></i>Wind <b id="li"></b></span></div>
+<div class="facts" id="facts"></div>
+<div class="warn" id="warn"></div>
+<div class="row"><button type="button" id="copy">Copy result</button><span id="copied"></span></div>
+</section>
+</div></main>
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--soft);font-size:14px}
+tr.on td{font-weight:700;color:var(--acc)}
+h2{font-size:28px;line-height:1.1;margin:0 0 10px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.method p,.method li{max-width:68ch}
+.formula{font-family:"Barlow Condensed","Avenir Next Condensed","Arial Narrow",system-ui,sans-serif;font-size:22px;padding:12px 14px;border:1px dashed var(--line);border-radius:10px;overflow-x:auto;white-space:nowrap}
+.method ul{padding-left:20px}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap cols">
+<div class="card">
+<h2>Pull at other speeds</h2>
+<p class="hint" style="margin-top:0">Same vessel and weather, speed changed. Pull rises with the cube of speed, so slowing down is the quickest way to cut the load.</p>
+<div class="scroll"><table><thead><tr><th>Speed (kn)</th><th>Water (t)</th><th>Wind (t)</th><th>Total (t)</th></tr></thead><tbody id="tb"></tbody></table></div>
+</div>
+<div class="card method">
+<h2>How it works</h2>
+<div class="formula">BP = [ D<sup>⅔</sup> × v³ ÷ 7200 + Cmw × B × H ] × K</div>
+<ul>
+<li><b>D</b> displacement (t), <b>v</b> speed (kn), <b>B</b> beam (m), <b>H</b> height of the wind-facing area above water (m).</li>
+<li><b>Cmw and K</b> follow the guide's two cases: Beaufort 4 is Cmw 0.0025, K 3; Beaufort 10–11 is Cmw 0.015, K 8. In between, the tool interpolates in a straight line.</li>
+<li><b>Estimated beam</b> comes from displacement, using typical proportions for the vessel type. <b>Estimated height</b> is a multiple of beam: 0.9 for boats, 1.0 for ships, 0.35 for barges.</li>
+</ul>
+<p>Source: Capt. P. Zahalka, <i>Bollard Pull</i>, Association of Hanseatic Marine Underwriters. That method was written for ocean tows of ships. For small craft, treat the answer as a starting point and keep a good margin. It ignores current and the dynamic loads from the tow surging in a seaway, and it isn't a substitute for a towing plan.</p>
+</div>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const HULL={boat:{lb:3.5,bt:2.8,cb:0.45,h:0.9,name:'small craft'},ship:{lb:7,bt:2.8,cb:0.55,h:1.0,name:'ship'},barge:{lb:4,bt:4,cb:0.85,h:0.35,name:'barge'}};
+const BFT=['0 Calm','1 Light air','2 Light breeze','3 Gentle breeze','4 Moderate breeze','5 Fresh breeze','6 Strong breeze','7 Near gale','8 Gale','9 Strong gale','10 Storm','11 Violent storm','12 Hurricane'];
+$('bft').innerHTML=BFT.map((t,i)=>`<option value="${i}">${t}</option>`).join('');
+const DEF={D:'40',hull:'boat',v:'6',bft:'4',B:'',H:'',K:'',C:''};
+const ids=Object.keys(DEF);
+function load(){let s={};try{s=JSON.parse(localStorage.getItem('towcalc')||'{}')}catch(e){}
+  ids.forEach(k=>{$(k).value=(s[k]!==undefined?s[k]:DEF[k])})}
+function save(){try{const s={};ids.forEach(k=>s[k]=$(k).value);localStorage.setItem('towcalc',JSON.stringify(s))}catch(e){}}
+const num=id=>{const x=parseFloat($(id).value);return isFinite(x)&&x>0?x:null};
+const f=(x,d)=>x.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const dp=x=>x<1?2:x<10?1:0;
+function weather(b){const t=Math.min(Math.max((b-4)/6,0),1);return{C:0.0025+t*(0.015-0.0025),K:3+t*5}}
+function calc(D,v,B,H,C,K){const water=Math.pow(D,2/3)*v**3/7200,wind=C*B*H;return{water:water*K,wind:wind*K,total:(water+wind)*K}}
+let last='';
+function run(){
+  const D=num('D'),v=num('v'),hull=HULL[$('hull').value],b=+$('bft').value;
+  const vol=D?D/1.025:0;
+  const Best=D?Math.cbrt(vol*hull.bt/(hull.cb*hull.lb)):0;
+  const Bu=num('B'),B=Bu||Best;
+  const Hest=B*hull.h,Hu=num('H'),H=Hu||Hest;
+  const w=weather(b),Ku=num('K'),Cu=$('C').value.trim()!==''&&isFinite(parseFloat($('C').value))?Math.max(parseFloat($('C').value),0):null;
+  const K=Ku||w.K,C=Cu!==null?Cu:w.C;
+  $('B').placeholder=D?'est. '+f(Best,1):'';$('H').placeholder=D?'est. '+f(Hest,1):'';
+  $('K').placeholder=f(w.K,1);$('C').placeholder=w.C.toFixed(4);
+  if(!D||!v){$('bp').textContent='–';$('sub').textContent='Enter a displacement and a towing speed.';$('facts').innerHTML='';$('tb').innerHTML='';$('warn').textContent='';$('bw').style.width='0';$('bi').style.width='0';$('lw').textContent='';$('li').textContent='';return}
+  const r=calc(D,v,B,H,C,K);
+  $('bp').textContent=f(r.total,dp(r.total));
+  const kn=r.total*9.80665;
+  $('sub').innerHTML=`≈ <b>${f(kn,kn<10?1:0)} kN</b> · tug engine roughly <b>${f(Math.round(r.total*100),0)}–${f(Math.round(r.total*125),0)} BHP</b>`;
+  const pw=r.total?r.water/r.total*100:0;
+  $('bw').style.width=pw+'%';$('bi').style.width=(100-pw)+'%';
+  $('lw').textContent=f(r.water,2)+' t';$('li').textContent=f(r.wind,2)+' t';
+  const e=x=>x?'':'<span class="est">est.</span>';
+  const facts=[['Beam',f(B,1)+' m',Bu],['Height above water',f(H,1)+' m',Hu],['Safety factor K',f(K,1),Ku||1],['Wind coefficient',C.toFixed(4),Cu!==null||1],['Underwater volume',f(vol,vol<100?1:0)+' m³',1],['Wind force · '+BFT[b].replace(/^\d+ /,''),'Bft '+b,1]];
+  $('facts').innerHTML=facts.map(([k,v,u])=>`<div class="fact"><div class="k">${k}${e(u)}</div><div class="v">${v}</div></div>`).join('');
+  const warns=[];
+  if(b>=11)warns.push('Beaufort 11+ is beyond the guide. The factors are held at their Beaufort 10–11 values, so the real load could be higher.');
+  if(b>=8&&v>4)warns.push('In heavy weather the guide assumes about 3 knots. Towing faster than that in a gale is unlikely to be practical.');
+  if($('hull').value==='boat'&&D>300)warns.push('That is large for a small craft. "Ship-shaped vessel" will give a better beam estimate.');
+  if(!Bu||!Hu)warns.push('Beam or height is estimated. Enter the real figures if you have them, because wind load depends directly on them.');
+  $('warn').innerHTML=warns.map(x=>`<div>${x}</div>`).join('');
+  const sp=[2,3,4,5,6,7,8];if(!sp.includes(v))sp.push(v);sp.sort((a,b)=>a-b);
+  $('tb').innerHTML=sp.map(s=>{const q=calc(D,s,B,H,C,K);return`<tr class="${s===v?'on':''}"><td>${f(s,s%1?1:0)}</td><td>${f(q.water,2)}</td><td>${f(q.wind,2)}</td><td>${f(q.total,2)}</td></tr>`}).join('');
+  last=`Towing pull estimate\nDisplacement ${f(D,1)} t (${hull.name}), speed ${f(v,1)} kn, ${BFT[b]}\nBeam ${f(B,1)} m${Bu?'':' (est.)'}, height ${f(H,1)} m${Hu?'':' (est.)'}, K ${f(K,1)}, Cmw ${C.toFixed(4)}\nWater ${f(r.water,2)} t + wind ${f(r.wind,2)} t = ${f(r.total,2)} t (${f(kn,1)} kN)\nMethod: Zahalka, BP = [D^(2/3) v^3/7200 + Cmw B H] x K`;
+  save();
+}
+$('f').addEventListener('input',run);$('f').addEventListener('change',run);
+$('f').addEventListener('submit',e=>e.preventDefault());
+$('reset').addEventListener('click',()=>{ids.forEach(k=>$(k).value=DEF[k]);run()});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(last);$('copied').textContent='Copied'}catch(e){$('copied').textContent='Copy not allowed here'}setTimeout(()=>$('copied').textContent='',2500)});
+load();run();
+}
+</script>
+<script>
+if('serviceWorker' in navigator){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+</script>
+</body>
+</html>
