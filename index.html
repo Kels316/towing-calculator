@@ -49,7 +49,7 @@ label:first-child{margin-top:0}
 input,select{width:100%;font:16px Barlow,sans-serif;color:var(--ink);background:transparent;border:1.5px solid var(--line);border-radius:9px;padding:10px 12px;min-height:44px}
 input:focus,select:focus,button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
 input::placeholder{color:var(--soft);opacity:.9}
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end}
 details{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
 summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:9px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
@@ -168,6 +168,50 @@ h3{font-size:18px;margin:24px 0 4px}
 </div></section>
 
 <style>
+.lt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:start}
+.lamp{display:flex;flex-direction:column;gap:10px;padding:12px;background:#0b2533;border-radius:40px}
+.lamp i{width:46px;height:46px;border-radius:50%;background:#26404f;transition:background .3s,box-shadow .3s}
+.lamp i.r.on{background:#e5383b;box-shadow:0 0 18px #e5383b}
+.lamp i.a.on{background:#f4a300;box-shadow:0 0 18px #f4a300}
+.lamp i.g.on{background:#2fb36b;box-shadow:0 0 18px #2fb36b}
+.verdict{font-family:"Barlow Condensed","Avenir Next Condensed","Arial Narrow",system-ui,sans-serif;font-size:clamp(30px,5vw,42px);line-height:1.05;font-weight:700;margin:0 0 6px}
+.verdict.r{color:light-dark(#b3141c,#ff6b6e)}.verdict.a{color:light-dark(#9a5b00,#ffc043)}.verdict.g{color:light-dark(#17703f,#5fd394)}
+.reasons{list-style:none;padding:0;margin:10px 0 0}
+.reasons li{padding:8px 0 8px 26px;border-bottom:1px solid var(--line);font-size:15px;position:relative}
+.reasons li::before{content:"";position:absolute;left:4px;top:14px;width:12px;height:12px;border-radius:50%;background:var(--soft)}
+.reasons li.r::before{background:#e5383b}.reasons li.a::before{background:#f4a300}.reasons li.g::before{background:#2fb36b}
+</style>
+<section class="band" style="padding-top:0" id="line"><div class="wrap grid">
+<form class="card" id="lf" autocomplete="off">
+<h2>Check your towline</h2>
+<p class="hint" style="margin-top:0;font-size:14px">Describe the line you plan to use. The tool compares it with the minimum MBL above, your vessel's bollard pull and your towing point.</p>
+<label for="lmat">Material</label>
+<select id="lmat"><option value="0">Polyamide (nylon)</option><option value="1">Polyester</option><option value="2">Polypropylene</option><option value="3">HMPE (Dyneema)</option><option value="4">Steel wire rope 6×36</option></select>
+<div class="two">
+<div><label for="ldia">Diameter <span class="hint">mm</span></label>
+<input id="ldia" type="number" inputmode="decimal" min="0" step="any"></div>
+<div><label for="lcert">Certificate MBL <span class="hint">t, if known</span></label>
+<input id="lcert" type="number" inputmode="decimal" min="0" step="any"></div>
+</div>
+<label for="lcond">Condition</label>
+<select id="lcond"><option value="1">New, or as certified</option><option value="0.8">Used, good condition (−20%)</option><option value="0.6">Worn, chafed, UV-faded or unknown (−40%)</option></select>
+<label for="lend">How it's attached</label>
+<select id="lend"><option value="1">Certified end fittings, or as certified</option><option value="0.9">Spliced eyes (−10%)</option><option value="0.5">Knots or hitches (−50%)</option></select>
+<p class="hint" style="font-size:13px">The condition and attachment reductions are rough allowances chosen for this tool, not test data. If in doubt, assume the worse case.</p>
+</form>
+<section class="card" aria-live="polite">
+<div class="lt">
+<div class="lamp" aria-hidden="true"><i class="r" id="lr"></i><i class="a" id="la"></i><i class="g" id="lg"></i></div>
+<div>
+<p class="verdict" id="lv">Enter your towline</p>
+<p class="sub" id="lsub" style="margin:0"></p>
+</div>
+</div>
+<ul class="reasons" id="lreasons"></ul>
+</section>
+</div></section>
+
+<style>
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left;white-space:normal}
@@ -224,7 +268,7 @@ const CHECKS=[['c1','Emergency release tested, or a cutting axe at hand',''],
 const ck=([id,t,s])=>`<label class="ck"><input type="checkbox" id="${id}"><span>${t}${s?`<small>${s}</small>`:''}</span></label>`;
 $('loads').insertAdjacentHTML('beforeend',LOADS.map(ck).join(''));
 $('checks').insertAdjacentHTML('beforeend',CHECKS.map(ck).join(''));
-const DEF={D:'40',hull:'boat',v:'6',bft:'4',B:'',H:'',K:'',C:'',area:'other',tbp:'',bhp:'',swl:'',fbl:''};
+const DEF={D:'40',hull:'boat',v:'6',bft:'4',B:'',H:'',K:'',C:'',area:'other',tbp:'',bhp:'',swl:'',fbl:'',lmat:'0',ldia:'',lcert:'',lcond:'1',lend:'0.9'};
 const ids=Object.keys(DEF);
 const boxes=[...LOADS,...CHECKS].map(x=>x[0]);
 function load(){let s={};try{s=JSON.parse(localStorage.getItem('towcalc')||'{}')}catch(e){}
@@ -234,13 +278,38 @@ function save(){try{const s={};ids.forEach(k=>s[k]=$(k).value);boxes.forEach(k=>
 const ROPES=[['Polyamide (nylon)',d=>d<32?50:60],['Polyester',d=>d<32?64:66],['Polypropylene',()=>77],['HMPE (Dyneema)',()=>18],['Steel wire rope 6×36',()=>17]];
 function ropeSize(mbl,fs){for(let d=6;d<=200;d+=2){const m=d*d/fs(d);if(m>=mbl)return[d,m]}return null}
 function towFactor(area,S){if(area==='benign')return 2;if(S<=40)return 3;if(S<=90)return 3.8-S/50;return 2}
-let riskText='';
+let riskText='',lineText='';
+function checkLine(M,tb,fbl,design){
+  const mat=+$('lmat').value,[nm,fs]=ROPES[mat],d=num('ldia'),cert=num('lcert'),cond=+$('lcond').value,end=+$('lend').value;
+  const set=(c,v,sub,rs)=>{['r','a','g'].forEach(k=>$('l'+k).classList.toggle('on',k===c));$('lv').className='verdict '+(c||'');$('lv').textContent=v;$('lsub').innerHTML=sub;$('lreasons').innerHTML=rs.map(([k,t])=>`<li class="${k}">${t}</li>`).join('')};
+  if(!M){set('','Enter the tow details first','',[]);lineText='';return}
+  if(!d&&!cert){set('','Enter your towline','Give a diameter, or the MBL from its certificate.',[]);lineText='';return}
+  const base=cert||d*d/fs(d),E=base*cond*end,rs=[];
+  let red=0,amb=0;
+  const add=(k,t)=>{rs.push([k,t]);if(k==='r')red++;if(k==='a')amb++};
+  if(E<M)add('r',`<b>Too weak.</b> Usable strength ${f(E,1)} t is below the ${f(M,1)} t minimum. You need ${f(M/(cond*end),1)} t before allowances${cert?'':`, or about ${(ropeSize(M/(cond*end),fs)||['over 200'])[0]} mm ${nm}`}.`);
+  else add('g',`Usable strength ${f(E,1)} t meets the ${f(M,1)} t minimum (${f(E/M*100,0)}% of it).`);
+  const Emax=base*end;
+  if(fbl&&Emax>fbl)add('r',`<b>Stronger than your towing point.</b> At up to ${f(Emax,1)} t it could tear out the fitting (breaking load ${f(fbl,1)} t) before it parts. Use a lighter line or fit a weak link.`);
+  if(tb&&tb>E)add('a',`Your vessel (${f(tb,1)} t bollard pull) can part this line. Keep power down and take up the tow gently. Keep everyone out of the snap-back zone.`);
+  if(mat===3||mat===4)add('a',`${nm} has very little stretch, so snatch loads go straight to the fittings, and it can whip back violently if it parts. Add a nylon spring (stretcher) or tow at a long scope.`);
+  if(mat===2)add('a','Polypropylene floats, which keeps it clear of propellers, but it is weaker, chafes easily and degrades quickly in sunlight. Inspect it closely.');
+  if(mat===0&&E>3*M)add('a',`This line is more than three times the minimum strength. Nylon this heavy hardly stretches at these loads, so it absorbs snatch loads poorly. It is also heavier to handle. A lighter line may tow better.`);
+  if(cond<1)add('a',cond<0.7?'Worn or unknown condition. Check for chafe, cuts, fused or powdery fibres and UV damage. Replace it if in doubt.':'Used line: allowance made for wear. Check it end to end before use.');
+  if(end<0.6)add('a','Knots roughly halve a rope\'s strength. Use spliced eyes or proper end fittings.');
+  if(!cert)add('','Strength is estimated from diameter using BR 67 rules of thumb for new rope. The rope\'s certificate is the only accurate figure.');
+  const c=red?'r':amb?'a':'g';
+  const v=c==='r'?'Not suitable':c==='a'?'Suitable, with cautions':'Suitable';
+  const sub=`${d?f(d,0)+' mm ':''}${nm}: ${cert?'certificate':'estimated'} MBL ${f(base,1)} t, usable ${f(E,1)} t after allowances`;
+  set(c,v,sub,rs);
+  lineText=`\n\nTowline check: ${v.toUpperCase()}\n${sub}\n`+rs.map(([k,t])=>'- '+t.replace(/<[^>]+>/g,'')).join('\n');
+}
 function risk(req){
   const n=LOADS.filter(x=>$(x[0]).checked).length;
   const m=Math.min(25+5*n,50);
   const tbpU=num('tbp'),bhp=num('bhp'),tb=tbpU||(bhp?bhp/100:null),swl=num('swl'),fbl=num('fbl');
   const done=CHECKS.filter(x=>$(x[0]).checked),todo=CHECKS.filter(x=>!$(x[0]).checked);
-  if(!req){['mbl'].forEach(i=>$(i).textContent='–');$('msub').textContent='Enter the tow details above first.';['steps','gear','rope'].forEach(i=>$(i).innerHTML='');$('rwarn').innerHTML='';$('rok').textContent='';riskText='';return}
+  if(!req){checkLine(null);['mbl'].forEach(i=>$(i).textContent='–');$('msub').textContent='Enter the tow details above first.';['steps','gear','rope'].forEach(i=>$(i).innerHTML='');$('rwarn').innerHTML='';$('rok').textContent='';riskText='';return}
   const design=req*(1+m/100);
   const S=design,area=$('area').value,fac=towFactor(area,S),M=fac*S;
   $('mbl').textContent=f(M,dp(M));
@@ -275,6 +344,7 @@ function risk(req){
   if(!tb)w.push("Enter your vessel's bollard pull to check whether it can overload the towline.");
   if(todo.length)w.push('<b>Not yet confirmed:</b> '+todo.map(x=>x[1]).join('; ')+'.');
   $('rwarn').innerHTML=w.map(x=>`<div style="margin-bottom:6px">${x}</div>`).join('');
+  checkLine(M,tb,fbl,design);
   $('rok').textContent=todo.length?'':`All ${CHECKS.length} pre-tow checks confirmed.`;
   riskText=`
 
@@ -325,9 +395,10 @@ function run(){
 }
 $('f').addEventListener('input',run);$('f').addEventListener('change',run);
 $('f').addEventListener('submit',e=>e.preventDefault());
+$('lf').addEventListener('input',run);$('lf').addEventListener('change',run);$('lf').addEventListener('submit',e=>e.preventDefault());
 $('rf').addEventListener('input',run);$('rf').addEventListener('change',run);$('rf').addEventListener('submit',e=>e.preventDefault());
 $('reset').addEventListener('click',()=>{ids.forEach(k=>$(k).value=DEF[k]);boxes.forEach(k=>$(k).checked=false);run()});
-$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(last+riskText);$('copied').textContent='Copied'}catch(e){$('copied').textContent='Copy not allowed here'}setTimeout(()=>$('copied').textContent='',2500)});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(last+riskText+lineText);$('copied').textContent='Copied'}catch(e){$('copied').textContent='Copy not allowed here'}setTimeout(()=>$('copied').textContent='',2500)});
 load();run();
 }
 </script>
