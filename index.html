@@ -130,6 +130,10 @@ legend{font-weight:700;font-size:17px;padding:0;margin-bottom:2px}
 h3{font-size:18px;margin:24px 0 4px}
 .okline{margin-top:16px;padding:10px 12px;border-left:4px solid light-dark(#1d6b3a,#7fd39b);background:light-dark(#e6f4ea,#14301f);border-radius:6px;font-size:15px}
 .okline:empty{display:none}
+.alert{margin:-4px 0 16px;padding:12px 14px;border-radius:8px;font-size:15px;border-left:6px solid}
+.alert+.alert{margin-top:8px}
+.alert.r{background:light-dark(#fde4e4,#3a1618);border-color:#e5383b;color:light-dark(#7a0d12,#ffd2d3)}
+.alert.a{background:light-dark(#fff1d6,#33270f);border-color:#f4a300;color:light-dark(#6b4200,#ffe2a8)}
 </style>
 <section class="band" style="padding-top:0" id="risk"><div class="wrap grid">
 <form class="card" id="rf" autocomplete="off">
@@ -157,6 +161,7 @@ h3{font-size:18px;margin:24px 0 4px}
 <div class="hint" style="font-size:15px">Minimum towline breaking load (MBL)</div>
 <div class="big num"><span id="mbl">–</span><span class="unit">t</span></div>
 <p class="sub" id="msub"></p>
+<div id="swlalert"></div>
 <ul class="steps" id="steps"></ul>
 <h3>Other gear</h3>
 <ul class="steps" id="gear"></ul>
@@ -312,7 +317,7 @@ function risk(req){
   const m=Math.min(25+5*n,50);
   const tbpU=num('tbp'),bhp=num('bhp'),tb=tbpU||(bhp?bhp/100:null),swl=num('swl'),fbl=num('fbl');
   const done=CHECKS.filter(x=>$(x[0]).checked),todo=CHECKS.filter(x=>!$(x[0]).checked);
-  if(!req){checkLine(null);['mbl'].forEach(i=>$(i).textContent='–');$('msub').textContent='Enter the tow details above first.';['steps','gear','rope'].forEach(i=>$(i).innerHTML='');$('rwarn').innerHTML='';$('rok').textContent='';riskText='';return}
+  if(!req){checkLine(null);['mbl'].forEach(i=>$(i).textContent='–');$('msub').textContent='Enter the tow details above first.';['steps','gear','rope','swlalert'].forEach(i=>$(i).innerHTML='');$('rwarn').innerHTML='';$('rok').textContent='';riskText='';return}
   const design=req*(1+m/100);
   const hf=$('hf').checked,S=hf&&tb?Math.max(design,tb):design,area=$('area').value,fac=towFactor(area,S),M=fac*S;
   $('mbl').textContent=f(M,dp(M));
@@ -338,9 +343,11 @@ function risk(req){
   const w=[];
   if(hf&&!tb)w.push("You're crossing a bar, so enter your vessel's bollard pull. If the tow grounds on the bar, the line takes your full pull.");
   if(tb&&tb<design)w.push(`Your vessel's bollard pull (${f(tb,1)} t) is less than the design pull (${f(design,1)} t). It may not be able to hold this tow in these conditions. Reduce speed, wait for better weather or use a bigger vessel.`);
-  if(swl&&req>swl)w.push(`<b>Tow exceeds the SWL of your deck gear.</b> The tow needs ${f(req,1)} t, and the deck gear SWL is ${f(swl,1)} t. Use stronger deck gear or a bigger vessel, or reduce the load by towing slower or waiting for better weather.`);
-  else if(swl&&design>swl)w.push(`The design pull (${f(design,1)} t, including the risk margin) is more than the deck gear SWL (${f(swl,1)} t). The steady tow is within it, but snatch loads may not be. Tow gently and reduce speed in a seaway.`);
-  if(swl&&hf&&tb&&tb>swl)w.push(`If the tow grounds on the bar, your bollard pull (${f(tb,1)} t) will exceed the deck gear SWL (${f(swl,1)} t). Reduce power for the crossing.`);
+  const al=[];
+  if(swl&&req>swl)al.push(['r',`<b>Tow exceeds the SWL of your deck gear.</b> The tow needs ${f(req,1)} t, and the deck gear SWL is ${f(swl,1)} t. Use stronger deck gear or a bigger vessel, or reduce the load by towing slower or waiting for better weather.`]);
+  else if(swl&&design>swl)al.push(['a',`<b>Design pull exceeds the SWL of your deck gear.</b> The tow needs ${f(req,1)} t, within the ${f(swl,1)} t SWL, but with the risk margin it's ${f(design,1)} t. Snatch loads may overload the gear. Tow gently and reduce speed in a seaway.`]);
+  if(swl&&hf&&tb&&tb>swl)al.push(['r',`<b>Deck gear at risk on the bar.</b> If the tow grounds, your bollard pull (${f(tb,1)} t) will exceed the deck gear SWL (${f(swl,1)} t). Reduce power for the crossing.`]);
+  $('swlalert').innerHTML=al.map(([k,t])=>`<div class="alert ${k}" role="alert">${t}</div>`).join('');
   if(fbl&&M>fbl)w.push(`<b>Towline would be stronger than the deck gear.</b> The minimum towline MBL (${f(M,1)} t) is more than the deck gear's breaking load (${f(fbl,1)} t), so the fitting could fail before the rope. The vessel and fittings aren't suited to this job as rigged.`);
   else if(fbl)w.push(`Choose a towline with an MBL between ${f(M,1)} t and ${f(fbl,1)} t, so the towline is the weakest link. Sizes in the rope table marked "over max" are too strong for this deck gear.`);
   if(swl&&!fbl)w.push("The deck gear's breaking load is unknown, so the tool can't confirm the towline is the weakest link. Check the fitting's certificate or drawings.");
