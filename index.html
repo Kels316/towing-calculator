@@ -118,9 +118,54 @@ button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 16px;border-rad
 </div></main>
 
 <style>
+.ck{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer;margin:0;font-weight:400}
+.ck input{width:22px;height:22px;min-height:0;flex:none;margin:1px 0 0;accent-color:var(--acc)}
+.ck small{color:var(--soft);display:block;font-size:13px}
+fieldset{border:0;padding:0;margin:20px 0 0}
+legend{font-weight:700;font-size:17px;padding:0;margin-bottom:2px}
+.steps{list-style:none;padding:0;margin:12px 0 0}
+.steps li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.steps li b{font-family:"Barlow Condensed","Avenir Next Condensed","Arial Narrow",system-ui,sans-serif;font-size:20px;white-space:nowrap}
+.steps li span small{display:block;color:var(--soft);font-size:13px}
+h3{font-size:18px;margin:24px 0 4px}
+.okline{margin-top:16px;padding:10px 12px;border-left:4px solid light-dark(#1d6b3a,#7fd39b);background:light-dark(#e6f4ea,#14301f);border-radius:6px;font-size:15px}
+.okline:empty{display:none}
+</style>
+<section class="band" style="padding-top:0" id="risk"><div class="wrap grid">
+<form class="card" id="rf" autocomplete="off">
+<h2>Risk assessment</h2>
+<p class="hint" style="margin-top:0;font-size:14px">Work through this before connecting the tow. The margin on the calculated pull starts at 25%. Each load risk you tick adds 5%, up to a maximum of 50%. The operating area sets the towline strength factor.</p>
+<label for="area">Operating area</label>
+<select id="area"><option value="other">Coastal, exposed or open sea</option><option value="benign">Protected or sheltered water (benign)</option></select>
+<div class="two">
+<div><label for="tbp">Your vessel's bollard pull <span class="hint">t, from certificate</span></label>
+<input id="tbp" type="number" inputmode="decimal" min="0" step="any"></div>
+<div><label for="bhp">Or engine power <span class="hint">BHP, if pull unknown</span></label>
+<input id="bhp" type="number" inputmode="decimal" min="0" step="any"></div>
+</div>
+<fieldset id="loads"><legend>Load risks <span class="hint">tick any that apply</span></legend></fieldset>
+<fieldset id="checks"><legend>Before you tow <span class="hint">tick when confirmed</span></legend></fieldset>
+</form>
+<section class="card result" aria-live="polite">
+<div class="hint" style="font-size:15px">Minimum towline breaking load (MBL)</div>
+<div class="big num"><span id="mbl">–</span><span class="unit">t</span></div>
+<p class="sub" id="msub"></p>
+<ul class="steps" id="steps"></ul>
+<h3>Other gear</h3>
+<ul class="steps" id="gear"></ul>
+<h3>Approximate rope size for this MBL</h3>
+<div class="scroll"><table><thead><tr><th>Material</th><th>Min. size</th><th>Approx. MBL</th></tr></thead><tbody id="rope"></tbody></table></div>
+<p class="hint" style="font-size:13px">Based on new rope, using BR 67 rules of thumb (d² ÷ factor). Only the rope's test certificate gives its true strength. Knots, wear and UV damage can reduce strength significantly.</p>
+<div class="warn" id="rwarn"></div>
+<div class="okline" id="rok"></div>
+</section>
+</div></section>
+
+<style>
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th:first-child,td:first-child{text-align:left}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+.scroll{overflow-x:auto}
 th{font-weight:600;color:var(--soft);font-size:14px}
 tr.on td{font-weight:700;color:var(--acc)}
 h2{font-size:28px;line-height:1.1;margin:0 0 10px}
@@ -145,6 +190,7 @@ h2{font-size:28px;line-height:1.1;margin:0 0 10px}
 <li><b>Estimated beam</b> comes from displacement, using typical proportions for the vessel type. <b>Estimated height</b> is a multiple of beam: 0.9 for boats, 1.0 for ships, 0.35 for barges.</li>
 </ul>
 <p>Source: Capt. P. Zahalka, <i>Bollard Pull</i>, Association of Hanseatic Marine Underwriters. That method was written for ocean tows of ships. For small craft, treat the answer as a starting point and keep a good margin. It ignores current and the dynamic loads from the tow surging in a seaway, and it isn't a substitute for a towing plan.</p>
+<p><b>Equipment sizing.</b> The 25–50% margin on required pull, the towline factors (GL Noble Denton: 2.0 × BP in benign areas; elsewhere 3.0 × BP up to 40 t, sliding to 2.0 × BP at 90 t) and the bridle, shackle and winch rules come from the <a href="https://maritimecyprus.com/wp-content/uploads/2024/03/Tug-and-Tow-Safety-and-Operational-Guide.pdf">Tug and Tow Safety and Operational Guide</a>. Where no certificate is available, pull is estimated at 1 t per 100 BHP. Adding 5% per ticked risk is this tool's own way of choosing within the guide's 25–50% range. Gear is sized on whichever is higher: the design pull or your vessel's own bollard pull, because the towing vessel can always pull that hard.</p>
 </div>
 </div></section>
 
@@ -154,11 +200,77 @@ const $=id=>document.getElementById(id);
 const HULL={boat:{lb:3.5,bt:2.8,cb:0.45,h:0.9,name:'small craft'},ship:{lb:7,bt:2.8,cb:0.55,h:1.0,name:'ship'},barge:{lb:4,bt:4,cb:0.85,h:0.35,name:'barge'}};
 const BFT=['0 Calm','1 Light air','2 Light breeze','3 Gentle breeze','4 Moderate breeze','5 Fresh breeze','6 Strong breeze','7 Near gale','8 Gale','9 Strong gale','10 Storm','11 Violent storm','12 Hurricane'];
 $('bft').innerHTML=BFT.map((t,i)=>`<option value="${i}">${t}</option>`).join('');
-const DEF={D:'40',hull:'boat',v:'6',bft:'4',B:'',H:'',K:'',C:''};
+const LOADS=[['l1','Swell or short, steep sea expected','Causes snatch loads well above the steady pull'],
+ ['l2','Weather may worsen, or no forecast covering the whole tow','Check at least 48 hours ahead'],
+ ['l3','Strong current or tidal stream on the route',''],
+ ['l4','Tow has no steering, is unmanned, or is likely to yaw or sheer','Sudden sheers put sharp loads on the towline'],
+ ['l5','Condition of the tow is uncertain','Water ingress, stability, or strength of towing points unknown'],
+ ['l6','Short towline, or confined water with little room to adjust its length',''],
+ ['l7','Tandem tow or more than one tow','']];
+const CHECKS=[['c1','Emergency release tested, or a cutting axe at hand',''],
+ ['c2','Girting prevented: gob rope or similar rigged, and the crew know the risk',''],
+ ['c3','Towline, bridle and shackles certified and inspected, with breaking loads known',''],
+ ['c4','Deck fittings on both vessels are stronger than the towline','The towline should be the weakest link'],
+ ['c5','Crew briefed on the plan, signals and snap-back zones, and wearing lifejackets and PPE',''],
+ ['c6','Communications set up with the tow',''],
+ ['c7','Forecast checked for the whole tow, with a plan if the weather worsens',''],
+ ['c8','Towline long enough for the conditions, and can be lengthened at sea','']];
+const ck=([id,t,s])=>`<label class="ck"><input type="checkbox" id="${id}"><span>${t}${s?`<small>${s}</small>`:''}</span></label>`;
+$('loads').insertAdjacentHTML('beforeend',LOADS.map(ck).join(''));
+$('checks').insertAdjacentHTML('beforeend',CHECKS.map(ck).join(''));
+const DEF={D:'40',hull:'boat',v:'6',bft:'4',B:'',H:'',K:'',C:'',area:'other',tbp:'',bhp:''};
 const ids=Object.keys(DEF);
+const boxes=[...LOADS,...CHECKS].map(x=>x[0]);
 function load(){let s={};try{s=JSON.parse(localStorage.getItem('towcalc')||'{}')}catch(e){}
-  ids.forEach(k=>{$(k).value=(s[k]!==undefined?s[k]:DEF[k])})}
-function save(){try{const s={};ids.forEach(k=>s[k]=$(k).value);localStorage.setItem('towcalc',JSON.stringify(s))}catch(e){}}
+  ids.forEach(k=>{$(k).value=(s[k]!==undefined?s[k]:DEF[k])});
+  boxes.forEach(k=>{$(k).checked=!!s[k]})}
+function save(){try{const s={};ids.forEach(k=>s[k]=$(k).value);boxes.forEach(k=>s[k]=$(k).checked);localStorage.setItem('towcalc',JSON.stringify(s))}catch(e){}}
+const ROPES=[['Polyamide (nylon)',d=>d<32?50:60],['Polyester',d=>d<32?64:66],['Polypropylene',()=>77],['HMPE (Dyneema)',()=>18],['Steel wire rope 6×36',()=>17]];
+function ropeSize(mbl,fs){for(let d=6;d<=200;d+=2){const m=d*d/fs(d);if(m>=mbl)return[d,m]}return null}
+function towFactor(area,S){if(area==='benign')return 2;if(S<=40)return 3;if(S<=90)return 3.8-S/50;return 2}
+let riskText='';
+function risk(req){
+  const n=LOADS.filter(x=>$(x[0]).checked).length;
+  const m=Math.min(25+5*n,50);
+  const tbpU=num('tbp'),bhp=num('bhp'),tb=tbpU||(bhp?bhp/100:null);
+  const done=CHECKS.filter(x=>$(x[0]).checked),todo=CHECKS.filter(x=>!$(x[0]).checked);
+  if(!req){['mbl'].forEach(i=>$(i).textContent='–');$('msub').textContent='Enter the tow details above first.';['steps','gear','rope'].forEach(i=>$(i).innerHTML='');$('rwarn').innerHTML='';$('rok').textContent='';riskText='';return}
+  const design=req*(1+m/100);
+  const S=Math.max(design,tb||0),area=$('area').value,fac=towFactor(area,S),M=fac*S;
+  $('mbl').textContent=f(M,dp(M));
+  $('msub').innerHTML=`≈ <b>${f(M*9.80665,M<1?1:0)} kN</b> · ${f(fac,2)} × ${f(S,dp(S))} t sizing pull`;
+  const li=(a,b,c)=>`<li><span>${a}${c?`<small>${c}</small>`:''}</span><b>${b}</b></li>`;
+  const sizedOn=tb&&tb>design?`Your vessel's bollard pull${tbpU?'':' (est. from BHP)'}`:'Design pull';
+  $('steps').innerHTML=[
+    li('Calculated required pull',f(req,2)+' t'),
+    li(`Margin for ${n} load risk${n===1?'':'s'}`,'+'+m+'%',n>=5?'Maximum margin reached':''),
+    li('Design pull',f(design,2)+' t'),
+    tb?li(`Your vessel's bollard pull${tbpU?'':' (est.)'}`,f(tb,1)+' t',tbpU?'':'1 t per 100 BHP'):'',
+    li('Sizing pull',f(S,2)+' t',sizedOn+' is higher, so gear is sized on it'),
+    li('Towline factor',f(fac,2)+' ×',area==='benign'?'Benign area':'Exposed area, GL Noble Denton scale')
+  ].join('');
+  const bridle=Math.max(M,3*S);
+  $('gear').innerHTML=[
+    li('Bridle legs, each (MBL)',f(bridle,dp(bridle))+' t','At least 3 × pull, and never less than the towline'),
+    li('Shackles and links (MBL)',f(1.1*M,dp(1.1*M))+' t','110% of towline; some authorities require 150% ('+f(1.5*M,dp(1.5*M))+' t)'),
+    li('Bitts, towing hook and fittings (breaking load)',f(M,dp(M))+' t or more','On both vessels: must not fail before the towline'),
+    li('Winch brake holding, if fitted',f(1.1*M,dp(1.1*M))+' t','110% of towline breaking load')
+  ].join('');
+  $('rope').innerHTML=ROPES.map(([nm,fs])=>{const r=ropeSize(M,fs);return`<tr><td>${nm}</td><td>${r?r[0]+' mm':'over 200 mm'}</td><td>${r?f(r[1],r[1]<10?1:0)+' t':''}</td></tr>`}).join('');
+  const w=[];
+  if(tb&&tb<design)w.push(`Your vessel's bollard pull (${f(tb,1)} t) is less than the design pull (${f(design,1)} t). It may not be able to hold this tow in these conditions. Reduce speed, wait for better weather or use a bigger vessel.`);
+  if(!tb)w.push("Enter your vessel's bollard pull. The towline must be able to take everything your vessel can pull, not just the calculated load.");
+  if(todo.length)w.push('<b>Not yet confirmed:</b> '+todo.map(x=>x[1]).join('; ')+'.');
+  $('rwarn').innerHTML=w.map(x=>`<div style="margin-bottom:6px">${x}</div>`).join('');
+  $('rok').textContent=todo.length?'':`All ${CHECKS.length} pre-tow checks confirmed.`;
+  riskText=`
+
+Risk assessment
+Area: ${area==='benign'?'benign':'exposed/coastal'}; load risks: ${n} (${LOADS.filter(x=>$(x[0]).checked).map(x=>x[1]).join('; ')||'none'})
+Design pull ${f(design,2)} t (+${m}%); sizing pull ${f(S,2)} t; factor ${f(fac,2)}
+Min towline MBL ${f(M,2)} t; bridle legs ${f(bridle,2)} t each; shackles ${f(1.1*M,2)} t
+Pre-tow checks confirmed: ${done.length}/${CHECKS.length}`;
+}
 const num=id=>{const x=parseFloat($(id).value);return isFinite(x)&&x>0?x:null};
 const f=(x,d)=>x.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
 const dp=x=>x<1?2:x<10?1:0;
@@ -175,7 +287,7 @@ function run(){
   const K=Ku||w.K,C=Cu!==null?Cu:w.C;
   $('B').placeholder=D?'est. '+f(Best,1):'';$('H').placeholder=D?'est. '+f(Hest,1):'';
   $('K').placeholder=f(w.K,1);$('C').placeholder=w.C.toFixed(4);
-  if(!D||!v){$('bp').textContent='–';$('sub').textContent='Enter a displacement and a towing speed.';$('facts').innerHTML='';$('tb').innerHTML='';$('warn').textContent='';$('bw').style.width='0';$('bi').style.width='0';$('lw').textContent='';$('li').textContent='';return}
+  if(!D||!v){$('bp').textContent='–';$('sub').textContent='Enter a displacement and a towing speed.';$('facts').innerHTML='';$('tb').innerHTML='';$('warn').textContent='';$('bw').style.width='0';$('bi').style.width='0';$('lw').textContent='';$('li').textContent='';risk(null);save();return}
   const r=calc(D,v,B,H,C,K);
   $('bp').textContent=f(r.total,dp(r.total));
   const kn=r.total*9.80665;
@@ -195,12 +307,14 @@ function run(){
   const sp=[2,3,4,5,6,7,8];if(!sp.includes(v))sp.push(v);sp.sort((a,b)=>a-b);
   $('tb').innerHTML=sp.map(s=>{const q=calc(D,s,B,H,C,K);return`<tr class="${s===v?'on':''}"><td>${f(s,s%1?1:0)}</td><td>${f(q.water,2)}</td><td>${f(q.wind,2)}</td><td>${f(q.total,2)}</td></tr>`}).join('');
   last=`Towing pull estimate\nDisplacement ${f(D,1)} t (${hull.name}), speed ${f(v,1)} kn, ${BFT[b]}\nBeam ${f(B,1)} m${Bu?'':' (est.)'}, height ${f(H,1)} m${Hu?'':' (est.)'}, K ${f(K,1)}, Cmw ${C.toFixed(4)}\nWater ${f(r.water,2)} t + wind ${f(r.wind,2)} t = ${f(r.total,2)} t (${f(kn,1)} kN)\nMethod: Zahalka, BP = [D^(2/3) v^3/7200 + Cmw B H] x K`;
+  risk(r.total);
   save();
 }
 $('f').addEventListener('input',run);$('f').addEventListener('change',run);
 $('f').addEventListener('submit',e=>e.preventDefault());
-$('reset').addEventListener('click',()=>{ids.forEach(k=>$(k).value=DEF[k]);run()});
-$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(last);$('copied').textContent='Copied'}catch(e){$('copied').textContent='Copy not allowed here'}setTimeout(()=>$('copied').textContent='',2500)});
+$('rf').addEventListener('input',run);$('rf').addEventListener('change',run);$('rf').addEventListener('submit',e=>e.preventDefault());
+$('reset').addEventListener('click',()=>{ids.forEach(k=>$(k).value=DEF[k]);boxes.forEach(k=>$(k).checked=false);run()});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(last+riskText);$('copied').textContent='Copied'}catch(e){$('copied').textContent='Copy not allowed here'}setTimeout(()=>$('copied').textContent='',2500)});
 load();run();
 }
 </script>

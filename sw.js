@@ -1,6 +1,6 @@
 // Offline cache for Towing Pull Estimator.
 // Bump VERSION whenever you change any file, so phones pick up the update.
-const VERSION = 'towpull-v1';
+const VERSION = 'towpull-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
